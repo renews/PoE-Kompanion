@@ -26,6 +26,8 @@ public static class NotificationManager
                     CreateNoWindow = true,
                 },
             };
+            // The system notification tool needs the system GLib.
+            process.StartInfo.Environment.Remove("LD_LIBRARY_PATH");
             process.Start();
         }
         catch (Exception) { /* nom */ }

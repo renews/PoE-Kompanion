@@ -136,6 +136,7 @@ public static class LogoutHelperInstaller
             CreateNoWindow = true,
         };
 
+        startInfo.Environment.Remove("LD_LIBRARY_PATH");
         startInfo.ArgumentList.Add(installerExecutablePath);
         startInfo.ArgumentList.Add("--install-logout-helper");
         startInfo.ArgumentList.Add(userName);

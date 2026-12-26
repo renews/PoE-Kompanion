@@ -4,6 +4,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:controls="clr-namespace:PoEKompanion.Controls"
+    xmlns:local="clr-namespace:PoEKompanion"
     xmlns:views="clr-namespace:PoEKompanion.Views"
     mc:Ignorable="d"
     x:Class="PoEKompanion.Views.ConfigurationWindow"
@@ -34,6 +35,8 @@
             BorderThickness="2"
             Padding="20">
         <DockPanel>
+            <TextBlock DockPanel.Dock="Bottom" Text="{x:Static local:App.DisplayName}"
+                       HorizontalAlignment="Center" Margin="0,8,0,0" Foreground="{StaticResource PoEGoldBrush}" />
             <Grid DockPanel.Dock="Bottom"
                   ColumnDefinitions="*,*"
                   HorizontalAlignment="Stretch"

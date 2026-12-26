@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <!-- Version -->
-        <AppVersion>1.2.4</AppVersion>
+        <AppVersion>1.2.5</AppVersion>
 
         <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>

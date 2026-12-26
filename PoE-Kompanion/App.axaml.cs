@@ -44,6 +44,8 @@ public class App : Application
     private readonly KeyPressTracker keyPressTracker = new();
     private readonly HotkeyCaptureCoordinator hotkeyCaptureCoordinator = new();
 
+    public static string DisplayName { get; } = $"PoE Kompanion v{typeof(App).Assembly.GetName().Version!.ToString(3)}";
+
     public static App? Instance { get; private set; }
 
     public int? GetPoEProcessId() => this.poeProcessId;

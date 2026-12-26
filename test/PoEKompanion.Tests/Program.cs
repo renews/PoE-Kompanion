@@ -6,6 +6,7 @@ using System.IO;
 using System.Threading;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json.Nodes;
 
 using MessagePack;
 using PoEKompanion;
@@ -16,7 +17,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         AssertEqual(
-            "1.2.4",
+            "1.2.5",
             typeof(PoEProcessDetector).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
             "Assembly informational version should match release version");
 
@@ -94,7 +95,11 @@ internal static class Program
             "# Managed by PoE Kompanion.\nappuser ALL=(root) NOPASSWD: /usr/local/libexec/poe-kompanion-kill-connection *\n",
             LogoutHelperInstaller.CreateSudoersContent("appuser"),
             "Sudoers content should allow only the fixed helper path");
+        var libraryPath = Environment.GetEnvironmentVariable("LD_LIBRARY_PATH");
+        Environment.SetEnvironmentVariable("LD_LIBRARY_PATH", "/tmp/AppDir/usr/lib");
         var autoInstallStartInfo = LogoutHelperInstaller.CreateAutoInstallStartInfo("/tmp/PoE.AppImage", "appuser");
+        Environment.SetEnvironmentVariable("LD_LIBRARY_PATH", libraryPath);
+        AssertEqual(false, autoInstallStartInfo.Environment.ContainsKey("LD_LIBRARY_PATH"), "Use system libraries for pkexec");
         AssertEqual("pkexec", autoInstallStartInfo.FileName, "Auto install should use pkexec for graphical auth");
         AssertSequenceEqual(
             ["/tmp/PoE.AppImage", "--install-logout-helper", "appuser"],
@@ -123,6 +128,8 @@ internal static class Program
             UnixSocketIpc.GetServerSocketPath(string.Empty, "appuser"),
             "Fallback IPC socket should be namespaced by user");
 
+        AssertEqual("PoE Kompanion v1.2.5", App.DisplayName, "Show the running version");
+        TestSavedHotkeys();
         TestTownAlert();
         TestRepeatingSound();
 
@@ -495,6 +502,33 @@ internal static class Program
 
         Console.WriteLine("All regression tests passed.");
         return 0;
+    }
+
+    private static void TestSavedHotkeys()
+    {
+        var legacy = ConfigurationManager.Deserialize(JsonNode.Parse("""
+            {
+              "OpenSettingsHotkey":{"key":121}, "LogoutHotkey":{"key":192},
+              "ExitHotkey":{"key":32,"ctrl":true,"shift":true}, "HideoutHotkey":{"key":116},
+              "TownAlert":{"StopHotkey":{"key":119}},
+              "AutoWeaponSwap":{"Key":{"key":88},"ToggleHotkey":{"key":118}},
+              "ChatCommandHotkeys":[{"Hotkey":{"key":113,"alt":true},"Command":"/played"}]
+            }
+            """))!;
+        AssertEqual(KeyCode.VcF10, legacy.OpenSettingsHotkey.Key, "Restore F10 instead of NumPad9");
+        AssertEqual(KeyCode.VcBackQuote, legacy.LogoutHotkey.Key, "Restore the logout key");
+        AssertEqual(new HotkeyCombo(KeyCode.VcSpace, ctrl: true, shift: true), legacy.ExitHotkey, "Keep modifiers");
+        AssertEqual(KeyCode.VcF5, legacy.HideoutHotkey.Key, "Restore F5");
+        AssertEqual(KeyCode.VcF8, legacy.TownAlert.StopHotkey.Key, "Restore the stop key");
+        AssertEqual(KeyCode.VcX, legacy.AutoWeaponSwap.Key.Key, "Restore the weapon key");
+        AssertEqual(KeyCode.VcF7, legacy.AutoWeaponSwap.ToggleHotkey.Key, "Restore the toggle");
+        AssertEqual(new HotkeyCombo(KeyCode.VcF2, alt: true), legacy.ChatCommandHotkeys[0].Hotkey, "Restore custom commands");
+
+        var current = ConfigurationManager.Deserialize(JsonNode.Parse("""
+            {"HideoutHotkey":{"key":6},"OpenSettingsHotkey":{"key":121},"LogoutHotkey":{"key":"VcBackQuote"}}
+            """))!;
+        AssertEqual(KeyCode.VcNumPad9, current.OpenSettingsHotkey.Key, "Keep SharpHook 8 key numbers");
+        AssertEqual(KeyCode.VcBackQuote, current.LogoutHotkey.Key, "Read saved key names");
     }
 
     private static void TestTownAlert()

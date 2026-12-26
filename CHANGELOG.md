@@ -12,6 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added regression, NativeAOT, native keyboard, vulnerability and packaging checks in CI.
 - Raised the Linux release baseline to Ubuntu 22.04 / glibc 2.35; older glibc 2.31 systems are no longer supported.
 
+## 1.2.5 - 2026-12-26
+
+### Fixed
+- Restored shortcuts saved before the SharpHook 8 update. The app now saves key names.
+- Restored shortcut notifications and logout helper setup on systems with a newer GLib.
+
+### Added
+- The tray menu and settings window show the running version.
+
 ## 1.2.4 - 2026-12-26
 
 ### Changed

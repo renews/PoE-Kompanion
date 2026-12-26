@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using SharpHook.Data;
@@ -256,7 +257,7 @@ public sealed class ChatCommandHotkey
 [JsonSerializable(typeof(HotkeyCombo))]
 [JsonSerializable(typeof(ChatCommandHotkey))]
 [JsonSerializable(typeof(AutoWeaponSwapSettings))]
-[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]
 internal partial class ConfigJsonContext : JsonSerializerContext
 {
 }
@@ -271,6 +272,13 @@ public static class ConfigurationManager
 
     private static readonly string ConfigFilePath = Path.Combine(ConfigDirectory, "config.json");
 
+    public static ConfigurationModel? Deserialize(JsonNode? settings)
+    {
+        if (settings is null) return null;
+        LegacyHotkeys.Upgrade(settings);
+        return settings.Deserialize(ConfigJsonContext.Default.ConfigurationModel);
+    }
+
     public static async Task<ConfigurationModel> LoadAsync()
     {
         try
@@ -278,7 +286,7 @@ public static class ConfigurationManager
             if (!File.Exists(ConfigFilePath)) return GetDefault();
 
             await using var stream = File.OpenRead(ConfigFilePath);
-            var config = await JsonSerializer.DeserializeAsync(stream, ConfigJsonContext.Default.ConfigurationModel);
+            var config = Deserialize(await JsonNode.ParseAsync(stream));
 
             if (config is null)
             {
