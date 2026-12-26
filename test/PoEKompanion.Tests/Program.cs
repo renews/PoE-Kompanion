@@ -1,7 +1,9 @@
 namespace PoEKompanion.Tests;
 
 using System;
+using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Linq;
 using System.Reflection;
 
@@ -14,7 +16,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         AssertEqual(
-            "1.1.3",
+            "1.2.4",
             typeof(PoEProcessDetector).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
             "Assembly informational version should match release version");
 
@@ -120,6 +122,9 @@ internal static class Program
             Path.Combine(Path.GetTempPath(), "poe-kompanion-appuser", "server.sock"),
             UnixSocketIpc.GetServerSocketPath(string.Empty, "appuser"),
             "Fallback IPC socket should be namespaced by user");
+
+        TestTownAlert();
+        TestRepeatingSound();
 
         var defaultConfig = new ConfigurationModel();
         AssertEqual(5, defaultConfig.ChatCommandHotkeys.Length, "Default config should expose five custom chat command hotkeys");
@@ -323,7 +328,7 @@ internal static class Program
             "Settings should expose the auto weapon swap toggle key picker");
         AssertEqual(
             false,
-            configurationWindowXaml.Contains("<CheckBox") ||
+            configurationWindowXaml.Split("<TabItem Header=\"TOWN ALERT\"")[0].Contains("<CheckBox") ||
             configurationWindowXaml.Contains("Content=\"Enabled\"") ||
             configurationWindowXaml.Contains("AutoWeaponSwapEnabled"),
             "Settings should not show an auto weapon swap checkbox when a toggle hotkey exists");
@@ -490,6 +495,115 @@ internal static class Program
 
         Console.WriteLine("All regression tests passed.");
         return 0;
+    }
+
+    private static void TestTownAlert()
+    {
+        var defaults = new ConfigurationModel().TownAlert;
+        AssertEqual(KeyCode.VcF8, defaults.StopHotkey.Key, "Existing settings must default to F8");
+        var custom = new HotkeyCombo(KeyCode.VcF9, ctrl: true);
+        var alertSettings = TownAlertSettings.Normalize(new TownAlertSettings { StopHotkey = custom });
+        AssertEqual(custom, alertSettings.StopHotkey, "Keep the selected stop shortcut");
+        alertSettings.StopHotkey = new HotkeyCombo(KeyCode.VcLeftShift);
+        AssertEqual(KeyCode.VcF8, TownAlertSettings.Normalize(alertSettings).StopHotkey.Key, "Reject modifier-only stop keys");
+        AssertEqual(false, defaults.Enabled, "Old configurations must keep alerts off");
+        AssertEqual(true, TownAlertSettings.Delays.SequenceEqual([15, 30, 60, 120]), "Town delay choices");
+        var settings = TownAlertSettings.Normalize(new TownAlertSettings { DelaySeconds = 5, Volume = 200 });
+        AssertEqual(60, defaults.DelaySeconds, "The default town delay must be one minute");
+        AssertEqual(defaults.DelaySeconds, settings.DelaySeconds, "Invalid delays must use the default");
+        AssertEqual(30, TownAlertSettings.Normalize(new TownAlertSettings { DelaySeconds = 30 }).DelaySeconds,
+            "Keep a saved 30-second delay");
+        AssertEqual(25, defaults.Volume, "The default alert volume must be 25 percent");
+        AssertEqual(50, TownAlertSettings.Normalize(new TownAlertSettings { Volume = 50 }).Volume,
+            "Keep a saved volume of 50 percent");
+        AssertEqual(100, settings.Volume, "The alert volume must not exceed 100 percent");
+
+        var sound = AlertSound.CreateStartInfo("/tmp/my sound.wav", 50);
+        AssertEqual(false, sound.UseShellExecute, "Do not send the sound path to a shell");
+        AssertSequenceEqual([sound.FileName.EndsWith("pw-play") ? "--volume=0.5" : "--volume=32768",
+            "/tmp/my sound.wav"], sound.ArgumentList, "Play the selected sound at half volume");
+
+        var log = Path.GetTempFileName();
+        try
+        {
+            var start = new DateTime(2026, 12, 25, 12, 0, 0);
+            const string prefix = "2026/12/25 12:00:00 1000 2caa061b ";
+            const string town = prefix + "[DEBUG Client 340] Generating level 15 area \"G1_town\" with seed 1\r\n";
+            File.WriteAllText(log, town);
+            AssertEqual(false, new TownAlert(log, start.AddMinutes(1)).Check(start.AddMinutes(2), 15),
+                "Ignore visits before the game started");
+            foreach (var seconds in TownAlertSettings.Delays)
+            {
+                var visit = new TownAlert(log, start);
+                AssertEqual(false, visit.Check(start.AddSeconds(seconds - 1), seconds), "Wait for the full delay");
+                AssertEqual(true, visit.Check(start.AddSeconds(seconds), seconds), "Play once at the limit");
+                AssertEqual(false, visit.Check(start.AddSeconds(2 * seconds), seconds), "Do not start a second playback loop in the same visit");
+            }
+
+            var alert = new TownAlert(log, start);
+            AssertEqual(false, alert.Check(start, 15), "Start the timer");
+            File.AppendAllText(log, town.Replace("G1_town", "HideoutFelled"));
+            AssertEqual(false, alert.Check(start.AddSeconds(16), 15), "A hideout cancels the timer");
+            File.AppendAllText(log, town.Replace("G1_town", "G_Endgame_Town").TrimEnd());
+            AssertEqual(false, alert.Check(start.AddSeconds(20), 15), "Wait for the complete log line");
+            File.AppendAllText(log, "\r\n");
+            AssertEqual(false, alert.Check(start.AddSeconds(21), 15), "Start a new timer on return");
+            AssertEqual(true, alert.Check(start.AddSeconds(36), 15), "Alert on the next visit");
+            var ringing = alert.Sound.PlayAsync(new ProcessStartInfo("/bin/sleep", "30"), repeat: true);
+            try
+            {
+                File.AppendAllText(log, town.Replace("G1_town", "G1_2"));
+                AssertEqual(false, alert.Check(start.AddSeconds(37), 15), "Leave town while the alert plays");
+                AssertEqual(true, ringing.Wait(2000), "Leaving town must interrupt active playback");
+                AssertEqual(false, alert.Sound.Stop(), "The stop key must be free after leaving town");
+            }
+            finally
+            {
+                alert.Sound.Stop();
+            }
+
+            File.AppendAllText(log, town.Replace("G1_town", "P2_Town"));
+            AssertEqual(false, alert.Check(start.AddSeconds(40), 15), "Start the next visit");
+            AssertEqual(true, alert.Check(start.AddSeconds(55), 15), "The next visit can trigger another alert");
+            var repeating = alert.Sound.PlayAsync(new ProcessStartInfo("/bin/true"), repeat: true);
+            File.AppendAllText(log, prefix + "[INFO Client 340] Abnormal disconnect: Connection lost.\n");
+            AssertEqual(false, alert.Check(start.AddSeconds(56), 15), "A disconnect cancels the timer");
+            AssertEqual(true, repeating.Wait(2000), "A disconnect must cancel repeat playback");
+            File.WriteAllText(log, prefix + "[INFO Client 340] : Player: " + town);
+            AssertEqual(false, alert.Check(start.AddSeconds(80), 15), "Ignore chat after log truncation");
+        }
+        finally
+        {
+            File.Delete(log);
+        }
+    }
+
+    private static void TestRepeatingSound()
+    {
+        var sound = new AlertSound();
+        var log = Path.GetTempFileName();
+        try
+        {
+            // The first play ends immediately. The second waits for the stop key.
+            var player = new ProcessStartInfo("/bin/sh")
+            {
+                ArgumentList = { "-c", "if test -s \"$1\"; then echo repeat >> \"$1\"; exec sleep 30; fi; echo play > \"$1\"", "test", log },
+            };
+            AssertEqual(false, sound.Stop(), "An idle alarm must not consume a shortcut");
+            var ringing = sound.PlayAsync(player, repeat: true);
+            AssertEqual(true, SpinWait.SpinUntil(() => File.ReadAllLines(log).Length == 2, 5000), "Repeat the sound");
+            AssertEqual(true, sound.Stop(), "Stop the active sound");
+            AssertEqual(true, ringing.Wait(2000), "Interrupt a long sound immediately");
+            AssertEqual(false, sound.Stop(), "Release the stop shortcut after silence");
+            File.WriteAllText(log, string.Empty);
+            AssertEqual(true, sound.PlayAsync(player, repeat: false).Wait(2000), "Preview must play only once");
+            AssertEqual(1, File.ReadAllLines(log).Length, "Start playback again after a stop");
+        }
+        finally
+        {
+            sound.Stop();
+            File.Delete(log);
+        }
     }
 
     private static int CountOccurrences(string value, string search)

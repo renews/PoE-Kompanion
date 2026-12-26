@@ -15,7 +15,6 @@ internal sealed class PoETracker
 {
     public static readonly PoETracker Instance = new();
 
-    // ReSharper disable once NotAccessedField.Local
     private readonly Timer hookTimer;
 
     private Process? poeProcess;
@@ -33,7 +32,7 @@ internal sealed class PoETracker
                 this.FindPoEExecutable();
                 await this.FindGameConnections();
             });
-        }, null, TimeSpan.Zero, TimeSpan.FromSeconds(5));
+        });
     }
 
     public async Task RunAsync(int parentProcessId)
@@ -68,6 +67,7 @@ internal sealed class PoETracker
         }
 
         await this.ipc.SendAsync(new BackgroundReadyMessage());
+        this.hookTimer.Change(TimeSpan.Zero, TimeSpan.FromSeconds(5));
 
         while (true)
         {

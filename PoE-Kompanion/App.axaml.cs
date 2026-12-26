@@ -37,6 +37,7 @@ public class App : Application
     private volatile bool isDisposingHook;
 
     private int? poeProcessId;
+    private TownAlert? townAlert;
 
     private ChatCommandMessage? pendingChatCommand;
 
@@ -68,10 +69,6 @@ public class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-#if DEBUG
-        this.AttachDevTools();
-#endif
-
         if (this.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -140,11 +137,15 @@ public class App : Application
             else if (message is PoEHookedMessage poeHookedMessage)
             {
                 this.poeProcessId = poeHookedMessage.ProcessId;
+                this.townAlert?.Sound.Stop();
+                this.townAlert = null;
+                this.UpdateTownAlert();
                 NotificationManager.SendInfo("Path of Exile process detected and hooked!");
             }
             else if (message is PoEUnhookedMessage)
             {
                 this.poeProcessId = null;
+                this.UpdateTownAlert();
                 NotificationManager.SendInfo("Path of Exile closed");
             }
             else if (message is SetAlwaysOnTopMessage setAlwaysOnTop)
@@ -156,6 +157,56 @@ public class App : Application
                 await this.SendKeyboardLayoutMapAsync();
                 await this.SendAutoWeaponSwapConfigAsync();
             }
+        }
+    }
+
+    private void UpdateTownAlert()
+    {
+        if (this.poeProcessId is not { } pid || this.config?.TownAlert is not { Enabled: true } settings)
+        {
+            this.townAlert?.Sound.Stop();
+            this.townAlert = null;
+            return;
+        }
+
+        if (this.townAlert?.LogPath != settings.LogPath)
+        {
+            this.townAlert?.Sound.Stop();
+            _ = this.WatchTownAsync(pid, settings.LogPath);
+        }
+    }
+
+    private async Task WatchTownAsync(int processId, string logPath)
+    {
+        try
+        {
+            using var game = Process.GetProcessById(processId);
+            var alert = new TownAlert(logPath, game.StartTime);
+            this.townAlert = alert;
+            var logError = false;
+            while (this.townAlert == alert && !game.HasExited && this.config is { } config)
+            {
+                try
+                {
+                    var due = await Task.Run(() => alert.Check(DateTime.Now, config.TownAlert.DelaySeconds));
+                    logError = false;
+                    if (due && this.townAlert == alert && !game.HasExited)
+                        _ = alert.Sound.PlayAsync(this.config.TownAlert.SoundPath, this.config.TownAlert.Volume, repeat: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    alert.Sound.Stop();
+                    if (!logError) NotificationManager.SendError("Cannot read the PoE 2 log", "Check the path to Client.txt.");
+                    logError = true;
+                }
+
+                await Task.Delay(500);
+            }
+            alert.Sound.Stop();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Town alert stopped. {ex.Message}");
         }
     }
 
@@ -232,6 +283,9 @@ public class App : Application
                     isAltPressed)) return;
 
             if (KeyPressTracker.IsModifierKey(keyCode)) return;
+
+            if (this.config?.TownAlert.StopHotkey.Matches(keyCode, isCtrlPressed, isShiftPressed, isAltPressed) == true &&
+                this.townAlert?.Sound.Stop() == true) return;
 
             if (this.isConfigWindowOpen) return;
 
@@ -437,6 +491,7 @@ public class App : Application
         this.configWindow = null;
         this.hotkeyCaptureCoordinator.CancelCapture();
         this.config = await ConfigurationManager.LoadAsync();
+        this.UpdateTownAlert();
         await this.SendAutoWeaponSwapConfigAsync();
         this.isConfigWindowOpen = false;
     }
@@ -444,6 +499,7 @@ public class App : Application
     private void ExitAction(object? sender, EventArgs e)
     {
         this.isShuttingDown = true;
+        this.townAlert?.Sound.Stop();
         this.isDisposingHook = true;
         this.hotkeyCaptureCoordinator.CancelCapture();
         this.ResetKeyboardState();

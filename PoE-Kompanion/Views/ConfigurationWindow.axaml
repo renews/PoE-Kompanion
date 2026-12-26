@@ -14,11 +14,19 @@
     ShowInTaskbar="True"
     Topmost="True"
     Width="400"
+    RequestedThemeVariant="Dark"
     SizeToContent="Height"
 >
 
     <Window.Styles>
         <StyleInclude Source="/Styles/PoETheme.axaml"/>
+        <Style Selector="TabItem">
+            <Setter Property="Foreground" Value="{StaticResource PoEGoldLightBrush}" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style Selector="TabItem:selected">
+            <Setter Property="Background" Value="{StaticResource PoEButtonBgBrush}" />
+        </Style>
     </Window.Styles>
 
     <Border Background="{StaticResource PoEPanelBackgroundBrush}"
@@ -26,11 +34,6 @@
             BorderThickness="2"
             Padding="20">
         <DockPanel>
-            <TextBlock DockPanel.Dock="Top"
-                       Text="HOTKEYS"
-                       Classes="PoEHeading"
-                       HorizontalAlignment="Left"
-                       Margin="10,0,0,15" />
             <Grid DockPanel.Dock="Bottom"
                   ColumnDefinitions="*,*"
                   HorizontalAlignment="Stretch"
@@ -53,6 +56,7 @@
                             <Binding Path="!#ChatCommand5HotkeyPicker.IsListening" />
                             <Binding Path="!#AutoWeaponSwapKeyPicker.IsListening" />
                             <Binding Path="!#AutoWeaponSwapToggleHotkeyPicker.IsListening" />
+                            <Binding Path="!#TownStopHotkeyPicker.IsListening" />
                         </MultiBinding>
                     </Button.IsEnabled>
                 </Button>
@@ -75,111 +79,154 @@
                             <Binding Path="!#ChatCommand5HotkeyPicker.IsListening" />
                             <Binding Path="!#AutoWeaponSwapKeyPicker.IsListening" />
                             <Binding Path="!#AutoWeaponSwapToggleHotkeyPicker.IsListening" />
+                            <Binding Path="!#TownStopHotkeyPicker.IsListening" />
                         </MultiBinding>
                     </Button.IsEnabled>
                 </Button>
             </Grid>
 
-            <Grid ColumnDefinitions="200,150" ColumnSpacing="6"
-                  RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto" RowSpacing="10"
-                  Margin="0 10 0 20">
-                <Label Grid.Column="0" Grid.Row="0" Content="Logout:" />
-                <controls:HotkeyPickerButton
-                    Name="LogoutHotkeyPicker"
-                    Grid.Column="1" Grid.Row="0"
-                    SelectedHotkey="{Binding LogoutHotkey}" />
+            <TabControl Name="SettingsTabs" Padding="0" BorderThickness="0">
+                <TabItem Header="HOTKEYS">
+                    <Grid ColumnDefinitions="200,150" ColumnSpacing="6"
+                          RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto" RowSpacing="10"
+                          Margin="0 10 0 20">
+                        <Label Grid.Column="0" Grid.Row="0" Content="Logout:" />
+                        <controls:HotkeyPickerButton
+                            Name="LogoutHotkeyPicker"
+                            Grid.Column="1" Grid.Row="0"
+                            SelectedHotkey="{Binding LogoutHotkey}" />
 
-                <Label Grid.Column="0" Grid.Row="1" Content="Open Settings:" />
-                <controls:HotkeyPickerButton
-                    Name="SettingsHotkeyPicker"
-                    Grid.Column="1" Grid.Row="1"
-                    SelectedHotkey="{Binding OpenSettingsHotkey}" />
+                        <Label Grid.Column="0" Grid.Row="1" Content="Open Settings:" />
+                        <controls:HotkeyPickerButton
+                            Name="SettingsHotkeyPicker"
+                            Grid.Column="1" Grid.Row="1"
+                            SelectedHotkey="{Binding OpenSettingsHotkey}" />
 
-                <Label Grid.Column="0" Grid.Row="2" Content="Exit:" />
-                <controls:HotkeyPickerButton
-                    Name="ExitHotkeyPicker"
-                    Grid.Column="1" Grid.Row="2"
-                    SelectedHotkey="{Binding ExitHotkey}" />
+                        <Label Grid.Column="0" Grid.Row="2" Content="Exit:" />
+                        <controls:HotkeyPickerButton
+                            Name="ExitHotkeyPicker"
+                            Grid.Column="1" Grid.Row="2"
+                            SelectedHotkey="{Binding ExitHotkey}" />
 
-                <Label Grid.Column="0" Grid.Row="3" Grid.ColumnSpan="2" Content="Custom Commands:" Margin="0,10,0,0" />
+                        <Label Grid.Column="0" Grid.Row="3" Grid.ColumnSpan="2" Content="Custom Commands:" Margin="0,10,0,0" />
 
-                <TextBlock Grid.Column="0" Grid.Row="4" Text="Command" Classes="PoEHeading" />
-                <TextBlock Grid.Column="1" Grid.Row="4" Text="Shortcut" Classes="PoEHeading" />
+                        <TextBlock Grid.Column="0" Grid.Row="4" Text="Command" Classes="PoEHeading" />
+                        <TextBlock Grid.Column="1" Grid.Row="4" Text="Shortcut" Classes="PoEHeading" />
 
-                <TextBox
-                    Grid.Column="0" Grid.Row="5"
-                    MinWidth="190"
-                    Text="{Binding ChatCommand1Command, UpdateSourceTrigger=PropertyChanged}"
-                    PlaceholderText="/played" />
-                <controls:HotkeyPickerButton
-                    Name="ChatCommand1HotkeyPicker"
-                    Grid.Column="1" Grid.Row="5"
-                    SelectedHotkey="{Binding ChatCommand1Hotkey}" />
+                        <TextBox
+                            Grid.Column="0" Grid.Row="5"
+                            MinWidth="190"
+                            Text="{Binding ChatCommand1Command, UpdateSourceTrigger=PropertyChanged}"
+                            PlaceholderText="/played" />
+                        <controls:HotkeyPickerButton
+                            Name="ChatCommand1HotkeyPicker"
+                            Grid.Column="1" Grid.Row="5"
+                            SelectedHotkey="{Binding ChatCommand1Hotkey}" />
 
-                <TextBox
-                    Grid.Column="0" Grid.Row="6"
-                    MinWidth="190"
-                    Text="{Binding ChatCommand2Command, UpdateSourceTrigger=PropertyChanged}"
-                    PlaceholderText="/remaining" />
-                <controls:HotkeyPickerButton
-                    Name="ChatCommand2HotkeyPicker"
-                    Grid.Column="1" Grid.Row="6"
-                    SelectedHotkey="{Binding ChatCommand2Hotkey}" />
+                        <TextBox
+                            Grid.Column="0" Grid.Row="6"
+                            MinWidth="190"
+                            Text="{Binding ChatCommand2Command, UpdateSourceTrigger=PropertyChanged}"
+                            PlaceholderText="/remaining" />
+                        <controls:HotkeyPickerButton
+                            Name="ChatCommand2HotkeyPicker"
+                            Grid.Column="1" Grid.Row="6"
+                            SelectedHotkey="{Binding ChatCommand2Hotkey}" />
 
-                <TextBox
-                    Grid.Column="0" Grid.Row="7"
-                    MinWidth="190"
-                    Text="{Binding ChatCommand3Command, UpdateSourceTrigger=PropertyChanged}"
-                    PlaceholderText="/deaths" />
-                <controls:HotkeyPickerButton
-                    Name="ChatCommand3HotkeyPicker"
-                    Grid.Column="1" Grid.Row="7"
-                    SelectedHotkey="{Binding ChatCommand3Hotkey}" />
+                        <TextBox
+                            Grid.Column="0" Grid.Row="7"
+                            MinWidth="190"
+                            Text="{Binding ChatCommand3Command, UpdateSourceTrigger=PropertyChanged}"
+                            PlaceholderText="/deaths" />
+                        <controls:HotkeyPickerButton
+                            Name="ChatCommand3HotkeyPicker"
+                            Grid.Column="1" Grid.Row="7"
+                            SelectedHotkey="{Binding ChatCommand3Hotkey}" />
 
-                <TextBox
-                    Grid.Column="0" Grid.Row="8"
-                    MinWidth="190"
-                    Text="{Binding ChatCommand4Command, UpdateSourceTrigger=PropertyChanged}"
-                    PlaceholderText="/hideout" />
-                <controls:HotkeyPickerButton
-                    Name="ChatCommand4HotkeyPicker"
-                    Grid.Column="1" Grid.Row="8"
-                    SelectedHotkey="{Binding ChatCommand4Hotkey}" />
+                        <TextBox
+                            Grid.Column="0" Grid.Row="8"
+                            MinWidth="190"
+                            Text="{Binding ChatCommand4Command, UpdateSourceTrigger=PropertyChanged}"
+                            PlaceholderText="/hideout" />
+                        <controls:HotkeyPickerButton
+                            Name="ChatCommand4HotkeyPicker"
+                            Grid.Column="1" Grid.Row="8"
+                            SelectedHotkey="{Binding ChatCommand4Hotkey}" />
 
-                <TextBox
-                    Grid.Column="0" Grid.Row="9"
-                    MinWidth="190"
-                    Text="{Binding ChatCommand5Command, UpdateSourceTrigger=PropertyChanged}"
-                    PlaceholderText="/leave" />
-                <controls:HotkeyPickerButton
-                    Name="ChatCommand5HotkeyPicker"
-                    Grid.Column="1" Grid.Row="9"
-                    SelectedHotkey="{Binding ChatCommand5Hotkey}" />
+                        <TextBox
+                            Grid.Column="0" Grid.Row="9"
+                            MinWidth="190"
+                            Text="{Binding ChatCommand5Command, UpdateSourceTrigger=PropertyChanged}"
+                            PlaceholderText="/leave" />
+                        <controls:HotkeyPickerButton
+                            Name="ChatCommand5HotkeyPicker"
+                            Grid.Column="1" Grid.Row="9"
+                            SelectedHotkey="{Binding ChatCommand5Hotkey}" />
 
-                <Label Grid.Column="0" Grid.Row="10" Grid.ColumnSpan="2" Content="Auto Weapon Swap:" Margin="0,10,0,0" />
+                        <Label Grid.Column="0" Grid.Row="10" Grid.ColumnSpan="2" Content="Auto Weapon Swap:" Margin="0,10,0,0" />
 
-                <Label Grid.Column="0" Grid.Row="11" Content="Toggle:" />
-                <controls:HotkeyPickerButton
-                    Name="AutoWeaponSwapToggleHotkeyPicker"
-                    Grid.Column="1" Grid.Row="11"
-                    SelectedHotkey="{Binding AutoWeaponSwapToggleHotkey}" />
+                        <Label Grid.Column="0" Grid.Row="11" Content="Toggle:" />
+                        <controls:HotkeyPickerButton
+                            Name="AutoWeaponSwapToggleHotkeyPicker"
+                            Grid.Column="1" Grid.Row="11"
+                            SelectedHotkey="{Binding AutoWeaponSwapToggleHotkey}" />
 
-                <Label Grid.Column="0" Grid.Row="12" Content="Key:" />
-                <controls:HotkeyPickerButton
-                    Name="AutoWeaponSwapKeyPicker"
-                    Grid.Column="1" Grid.Row="12"
-                    SelectedHotkey="{Binding AutoWeaponSwapKey}" />
+                        <Label Grid.Column="0" Grid.Row="12" Content="Key:" />
+                        <controls:HotkeyPickerButton
+                            Name="AutoWeaponSwapKeyPicker"
+                            Grid.Column="1" Grid.Row="12"
+                            SelectedHotkey="{Binding AutoWeaponSwapKey}" />
 
-                <Label Grid.Column="0" Grid.Row="13" Content="{Binding AutoWeaponSwapIntervalLabel}" />
-                <Slider
-                    Grid.Column="1" Grid.Row="13"
-                    Minimum="300"
-                    Maximum="1000"
-                    TickFrequency="10"
-                    IsSnapToTickEnabled="True"
-                    Value="{Binding AutoWeaponSwapIntervalMs, Mode=TwoWay}" />
-            </Grid>
-
+                        <Label Grid.Column="0" Grid.Row="13" Content="{Binding AutoWeaponSwapIntervalLabel}" />
+                        <Slider
+                            Grid.Column="1" Grid.Row="13"
+                            Minimum="300"
+                            Maximum="1000"
+                            TickFrequency="10"
+                            IsSnapToTickEnabled="True"
+                            Value="{Binding AutoWeaponSwapIntervalMs, Mode=TwoWay}" />
+                    </Grid>
+                </TabItem>
+                <TabItem Header="TOWN ALERT">
+                    <StackPanel Spacing="12" Margin="0,14,0,10">
+                        <CheckBox Name="TownAlertEnabled" Content="Enable town alert"
+                                  Foreground="{StaticResource PoEGoldLightBrush}" FontSize="17" />
+                        <TextBlock Text="The sound repeats until you leave town or press the stop key."
+                                   TextWrapping="Wrap" Foreground="{StaticResource PoEGoldBrush}" />
+                        <Grid ColumnDefinitions="*,150" RowDefinitions="Auto,Auto,Auto" RowSpacing="12">
+                            <TextBlock Text="Time in town" Classes="PoEHeading" VerticalAlignment="Center" />
+                            <ComboBox Name="TownDelay" Grid.Column="1" HorizontalAlignment="Stretch"
+                                      AutomationProperties.Name="Time in town">
+                                <ComboBoxItem Content="15s" />
+                                <ComboBoxItem Content="30s" />
+                                <ComboBoxItem Content="1m" />
+                                <ComboBoxItem Content="2m" />
+                            </ComboBox>
+                            <TextBlock Grid.Row="1" Classes="PoEHeading" VerticalAlignment="Center"
+                                       Text="{Binding #TownVolume.Value, StringFormat='Volume {0:0}%'}" />
+                            <Slider Name="TownVolume" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="100"
+                                    AutomationProperties.Name="Alert volume" TickFrequency="1" IsSnapToTickEnabled="True" />
+                            <TextBlock Grid.Row="2" Text="Stop key" Classes="PoEHeading" VerticalAlignment="Center" />
+                            <controls:HotkeyPickerButton Name="TownStopHotkeyPicker" Grid.Row="2" Grid.Column="1"
+                                                         AutomationProperties.Name="Stop town alert" />
+                        </Grid>
+                        <TextBlock Text="Alert sound" Classes="PoEHeading" Margin="0,8,0,0" />
+                        <TextBox Name="SoundPath" AutomationProperties.Name="Sound file path"
+                                 ToolTip.Tip="{Binding #SoundPath.Text}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Button Content="Browse" Click="OnBrowseSound" HorizontalAlignment="Stretch"
+                                    AutomationProperties.Name="Browse for a sound file" />
+                            <Button Grid.Column="1" Content="Preview" Click="OnPreviewSound" HorizontalAlignment="Stretch" />
+                        </Grid>
+                        <TextBlock Text="PoE 2 log" Classes="PoEHeading" Margin="0,8,0,0" />
+                        <TextBox Name="LogPath" PlaceholderText="Path to Client.txt" AutomationProperties.Name="Path to Client.txt"
+                                 ToolTip.Tip="{Binding #LogPath.Text}" />
+                        <Button Content="Select Client.txt" Click="OnBrowseLog" HorizontalAlignment="Stretch" />
+                        <TextBlock Name="AlertError" Foreground="{StaticResource PoEGoldLightBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </TabItem>
+            </TabControl>
         </DockPanel>
     </Border>
 </Window>

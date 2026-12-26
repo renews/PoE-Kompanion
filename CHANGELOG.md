@@ -12,6 +12,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added regression, NativeAOT, native keyboard, vulnerability and packaging checks in CI.
 - Raised the Linux release baseline to Ubuntu 22.04 / glibc 2.35; older glibc 2.31 systems are no longer supported.
 
+## 1.2.4 - 2026-12-26
+
+### Changed
+- The default town alert volume is now 25%. Saved volume settings stay the same.
+
+## 1.2.3 - 2026-12-25
+
+### Changed
+- The default town alert delay is now one minute. Saved delays stay the same.
+
+## 1.2.2 - 2026-12-25
+
+### Fixed
+- The repeating alert stops when you leave town or disconnect.
+
+## 1.2.1 - 2026-12-25
+
+### Changed
+- The town alert repeats until you press the configured stop key. The default is F8.
+
+## 1.2.0 - 2026-12-25
+
+### Added
+- The PoE 2 town alert plays once per visit. You can select the delay, volume, sound file, and game log.
+
+### Fixed
+- The app detects a game that is already running at startup.
+- Debug builds start without the incompatible Avalonia 11 developer tools.
+
 ## [1.1.3] - 2026-09-17
 
 ### Fixed

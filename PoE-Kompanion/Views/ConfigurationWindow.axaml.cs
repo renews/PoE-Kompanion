@@ -2,6 +2,7 @@ namespace PoEKompanion.Views;
 
 using System;
 using System.ComponentModel;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,6 +10,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
 using SharpHook.Data;
 
 public partial class ConfigurationWindow : Window, INotifyPropertyChanged
@@ -16,6 +18,7 @@ public partial class ConfigurationWindow : Window, INotifyPropertyChanged
     public new event PropertyChangedEventHandler? PropertyChanged;
 
     private ConfigurationModel currentConfig;
+    private readonly AlertSound preview = new();
     private InputBlockerOverlay? overlay;
     private CancellationTokenSource? pollCancellation;
 
@@ -187,6 +190,7 @@ public partial class ConfigurationWindow : Window, INotifyPropertyChanged
 
         this.Closing += (_, _) =>
         {
+            this.preview.Stop();
             App.Instance?.CancelHotkeyCapture();
             this.pollCancellation?.Cancel();
             this.pollCancellation?.Dispose();
@@ -268,6 +272,13 @@ public partial class ConfigurationWindow : Window, INotifyPropertyChanged
     private async Task LoadConfiguration()
     {
         this.currentConfig = await ConfigurationManager.LoadAsync();
+        var alert = this.currentConfig.TownAlert;
+        this.TownAlertEnabled.IsChecked = alert.Enabled;
+        this.TownStopHotkeyPicker.SelectedHotkey = alert.StopHotkey;
+        this.TownDelay.SelectedIndex = Array.IndexOf(TownAlertSettings.Delays, alert.DelaySeconds);
+        this.TownVolume.Value = alert.Volume;
+        SetPath(this.SoundPath, alert.SoundPath);
+        SetPath(this.LogPath, alert.LogPath);
         this.OnPropertyChanged(nameof(this.LogoutHotkey));
         this.OnPropertyChanged(nameof(this.OpenSettingsHotkey));
         this.OnPropertyChanged(nameof(this.HideoutHotkey));
@@ -288,10 +299,70 @@ public partial class ConfigurationWindow : Window, INotifyPropertyChanged
         this.OnPropertyChanged(nameof(this.ChatCommand5Command));
     }
     
+    private static void SetPath(TextBox box, string path)
+    {
+        box.Text = path;
+        box.CaretIndex = path.Length;
+    }
+
+    private void OnBrowseSound(object? sender, RoutedEventArgs e) =>
+        _ = this.BrowseAsync(this.SoundPath, new FilePickerFileType("Alert sound")
+        {
+            Patterns = ["*.wav", "*.ogg", "*.oga", "*.flac", "*.mp3"],
+        });
+
+    private void OnBrowseLog(object? sender, RoutedEventArgs e) =>
+        _ = this.BrowseAsync(this.LogPath, new FilePickerFileType("PoE 2 log") { Patterns = ["*.txt"] });
+
+    private async Task BrowseAsync(TextBox box, FilePickerFileType filter)
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(box.Text);
+            using var folder = Directory.Exists(directory)
+                ? await this.StorageProvider.TryGetFolderFromPathAsync(directory)
+                : null;
+            var files = await this.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = filter.Name,
+                FileTypeFilter = [filter, FilePickerFileTypes.All],
+                SuggestedStartLocation = folder,
+            });
+            if (files.Count == 0) return;
+            using var file = files[0];
+            if (file.TryGetLocalPath() is not { } path) throw new IOException("Select a local file.");
+            SetPath(box, path);
+            this.AlertError.Text = null;
+        }
+        catch (Exception ex)
+        {
+            this.AlertError.Text = $"Cannot select the file. {ex.Message}";
+        }
+    }
+
+    private void OnPreviewSound(object? sender, RoutedEventArgs e) =>
+        _ = this.preview.PlayAsync(this.SoundPath.Text ?? string.Empty, (int)this.TownVolume.Value);
+
     private async Task SaveConfiguration()
     {
         try
         {
+            var alert = this.currentConfig.TownAlert;
+            alert.Enabled = this.TownAlertEnabled.IsChecked == true;
+            alert.StopHotkey = this.TownStopHotkeyPicker.SelectedHotkey ?? alert.StopHotkey;
+            alert.DelaySeconds = TownAlertSettings.Delays[this.TownDelay.SelectedIndex];
+            alert.Volume = (int)this.TownVolume.Value;
+            alert.SoundPath = this.SoundPath.Text ?? string.Empty;
+            alert.LogPath = this.LogPath.Text ?? string.Empty;
+            if (alert.Enabled && (!File.Exists(alert.LogPath) || !File.Exists(alert.SoundPath)))
+            {
+                this.SettingsTabs.SelectedIndex = 1;
+                this.AlertError.Text = !File.Exists(alert.LogPath)
+                    ? "Select the PoE 2 Client.txt file."
+                    : "Select an alert sound file.";
+                return;
+            }
+
             this.currentConfig.AutoWeaponSwap = AutoWeaponSwapSettings.Normalize(this.currentConfig.AutoWeaponSwap);
             await ConfigurationManager.SaveAsync(this.currentConfig);
             this.Close();

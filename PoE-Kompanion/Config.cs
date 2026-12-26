@@ -17,6 +17,7 @@ public class ConfigurationModel
     public HotkeyCombo ExitHotkey { get; set; } = new(KeyCode.VcSpace, ctrl: true, shift: true);
     public ChatCommandHotkey[] ChatCommandHotkeys { get; set; } = ChatCommandHotkey.GetDefaults();
     public AutoWeaponSwapSettings AutoWeaponSwap { get; set; } = AutoWeaponSwapSettings.GetDefault();
+    public TownAlertSettings TownAlert { get; set; } = new();
 
     public IEnumerable<ChatCommandHotkey> GetChatCommandHotkeys()
     {
@@ -26,6 +27,36 @@ public class ConfigurationModel
         {
             yield return chatCommandHotkey;
         }
+    }
+}
+
+public sealed class TownAlertSettings
+{
+    private const int DEFAULT_DELAY_SECONDS = 60;
+    public static readonly int[] Delays = [15, 30, 60, 120];
+
+    public bool Enabled { get; set; }
+    public HotkeyCombo StopHotkey { get; set; } = new(KeyCode.VcF8);
+    public int DelaySeconds { get; set; } = DEFAULT_DELAY_SECONDS;
+    public int Volume { get; set; } = 25;
+    public string SoundPath { get; set; } = "/usr/share/sounds/freedesktop/stereo/bell.oga";
+    public string LogPath { get; set; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        ".local", "share", "Steam", "steamapps", "common", "Path of Exile 2", "logs", "Client.txt");
+
+    public static TownAlertSettings Normalize(TownAlertSettings? settings)
+    {
+        if (settings is null) return new();
+
+        if (settings.StopHotkey is null || !Enum.IsDefined(settings.StopHotkey.Key) ||
+            KeyPressTracker.IsModifierKey(settings.StopHotkey.Key) || settings.StopHotkey.Key == KeyCode.VcEscape)
+            settings.StopHotkey = new HotkeyCombo(KeyCode.VcF8);
+
+        if (!Delays.Contains(settings.DelaySeconds)) settings.DelaySeconds = DEFAULT_DELAY_SECONDS;
+        settings.Volume = Math.Clamp(settings.Volume, 0, 100);
+        settings.LogPath ??= string.Empty;
+        settings.SoundPath ??= string.Empty;
+        return settings;
     }
 }
 
@@ -281,6 +312,7 @@ public static class ConfigurationManager
 
             config.ChatCommandHotkeys = ChatCommandHotkey.Normalize(config.ChatCommandHotkeys, config.HideoutHotkey);
             config.AutoWeaponSwap = AutoWeaponSwapSettings.Normalize(config.AutoWeaponSwap);
+            config.TownAlert = TownAlertSettings.Normalize(config.TownAlert);
 
             return config;
         }

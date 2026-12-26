@@ -1,11 +1,26 @@
 # PoE Kompanion
-A small utility for PoE on Linux, currently only containing a Logout Macro.
+A Linux utility for Path of Exile with logout and chat shortcuts and a town alert for PoE 2.
 Aim to be a replacement to Lutcikaur's amazing [LutBot](http://lutbot.com).
 
 ## Screenshots
 ![tray-screenshot.png](Doc/tray-screenshot.png)
 
 ![settings-screenshot.png](Doc/settings-screenshot.png)
+
+## PoE 2 town alert
+
+1. Open **Configure** from the tray. Select **Town Alert** and enable the alert.
+2. Select **15s**, **30s**, **1m**, or **2m**. The default is **1m**.
+3. Select **Browse** to choose a sound file. The default volume is **25%**. Adjust the volume and select **Preview**.
+4. Check the log path. If necessary, select **Select Client.txt** and open `logs/Client.txt` in the PoE 2 installation folder.
+5. Select **Stop key** and press the key or shortcut you want to use. The default is **F8**.
+6. Select **Save**.
+
+If you leave town before the time limit, the timer stops. Hideouts do not count as towns.
+
+The sound repeats until you leave town or press the stop key. If you press the stop key, the alert stays silent for the rest of that visit. Preview plays the sound once.
+
+The alert is off by default. Playback requires `pw-play` or `paplay`. If the default desktop bell is unavailable, select a local sound file.
 
 ## Why It Asks for a Password
 
